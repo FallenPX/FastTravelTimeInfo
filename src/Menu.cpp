@@ -299,6 +299,16 @@ namespace FTI::Menu
 				ShowMessage("Settings reloaded from your settings file.");
 			}
 			Tooltip("Use this after editing your settings file while the game is running.");
+
+			// Only for settings files from versions 0.1.5 to 0.3.5, which live in Documents.
+			if (!Settings::InDataFolder()) {
+				ImGuiMCP::SameLine();
+				if (ImGuiMCP::Button("Move settings to Data folder")) {
+					const auto problem = Settings::MoveToDataFolder();
+					ShowMessage(problem.empty() ? "Settings moved to Data\\SKSE\\Plugins\\FastTravelTimeInfo_User.ini." : problem);
+				}
+				Tooltip("Moves your settings file from Documents to Data\\SKSE\\Plugins and renames it FastTravelTimeInfo_User.ini, where most mods keep their settings. Updates still never replace it.");
+			}
 		}
 
 		void __stdcall Render()

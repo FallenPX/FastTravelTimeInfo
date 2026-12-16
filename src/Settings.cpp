@@ -7,16 +7,24 @@ namespace FTI
 	namespace
 	{
 		// The INI that comes with the mod holds the defaults and is the template for the
-		// player's own settings file, which lives outside the mod's folder (see UserPath) so that
+		// player's own settings file, which has a name of its own (see UserPath) so that
 		// installing an update never replaces it.
 		constexpr auto DEFAULTS_PATH = "Data/SKSE/Plugins/FastTravelTimeInfo.ini"sv;
-		constexpr auto USER_FILE_NAME = "FastTravelTimeInfo.ini"sv;
+		// The player's settings file next to the defaults: used by new installations, and by
+		// anyone who moved theirs here from Documents.
+		constexpr auto DATA_USER_PATH = "Data/SKSE/Plugins/FastTravelTimeInfo_User.ini"sv;
+		// Versions 0.1.5 to 0.3.5 kept the player's settings file next to the log instead.
+		constexpr auto DOCUMENTS_FILE_NAME = "FastTravelTimeInfo.ini"sv;
 		// Lines starting with this describe only the defaults file and are not copied.
 		constexpr auto DEFAULTS_ONLY_MARK = ";!"sv;
 
 		std::mutex                      g_lock;
 		std::shared_ptr<const Settings> g_current = std::make_shared<const Settings>();
 		std::atomic<std::uint32_t>      g_version{ 1 };
+
+		// Where the player's settings file is, worked out at each (re)load (see ResolveUserPath).
+		std::mutex                           g_pathLock;
+		std::optional<std::filesystem::path> g_userPath;
 
 		std::string Trim(std::string_view a_str)
 		{
@@ -243,14 +251,55 @@ namespace FTI
 			bool                     exists{ false };
 		};
 
-		// Next to the log and the calibration file:
+		bool FileExists(const std::filesystem::path& a_path)
+		{
+			std::error_code ec;
+			return std::filesystem::is_regular_file(a_path, ec);
+		}
+
+		// The settings file of versions 0.1.5 to 0.3.5, next to the log and the calibration file:
 		// Documents\My Games\Skyrim Special Edition\SKSE\FastTravelTimeInfo.ini
-		std::filesystem::path UserPath()
+		std::optional<std::filesystem::path> DocumentsPath()
 		{
 			if (auto dir = logs::log_directory()) {
-				return *dir / USER_FILE_NAME;
+				return *dir / DOCUMENTS_FILE_NAME;
 			}
-			return std::filesystem::path(DEFAULTS_PATH);  // no Documents folder found: use the mod's INI as before
+			return std::nullopt;
+		}
+
+		// Which file holds the player's settings:
+		//  1. Data\SKSE\Plugins\FastTravelTimeInfo_User.ini, if it exists;
+		//  2. otherwise the Documents file, if one exists from an earlier version, so updating
+		//     never moves anyone's settings without being asked;
+		//  3. otherwise (a new installation) Data\SKSE\Plugins\FastTravelTimeInfo_User.ini,
+		//     which PrepareUserFile then creates from the defaults.
+		std::filesystem::path ResolveUserPath()
+		{
+			const auto data = std::filesystem::path(DATA_USER_PATH);
+			if (FileExists(data)) {
+				return data;
+			}
+			if (const auto documents = DocumentsPath(); documents && FileExists(*documents)) {
+				return *documents;
+			}
+			return data;
+		}
+
+		std::filesystem::path UserPath()
+		{
+			std::lock_guard guard{ g_pathLock };
+			if (!g_userPath) {
+				g_userPath = ResolveUserPath();
+			}
+			return *g_userPath;
+		}
+
+		// Works out the location again: at every (re)load and after a move.
+		void RefreshUserPath()
+		{
+			auto path = ResolveUserPath();
+			std::lock_guard guard{ g_pathLock };
+			g_userPath = std::move(path);
 		}
 
 		IniFile ReadIni(const std::filesystem::path& a_path)
@@ -539,11 +588,58 @@ namespace FTI
 	void Settings::Reload()
 	{
 		try {
+			RefreshUserPath();
 			PrepareUserFile();
 		} catch (const std::exception& e) {
 			logs::warn("Could not prepare your settings file: {}", e.what());
 		}
 		Set(LoadFromIni());
+	}
+
+	bool Settings::InDataFolder()
+	{
+		return UserPath() == std::filesystem::path(DATA_USER_PATH);
+	}
+
+	std::string Settings::MoveToDataFolder()
+	{
+		try {
+			const auto target = std::filesystem::path(DATA_USER_PATH);
+			if (FileExists(target)) {
+				RefreshUserPath();
+				return "Your settings are already in the Data folder.";
+			}
+			const auto source = DocumentsPath();
+			if (!source || !FileExists(*source)) {
+				return "There is no settings file in Documents to move.";
+			}
+			const auto ini = ReadIni(*source);
+			if (!ini.exists) {
+				return "Could not read your settings file in Documents. Nothing was moved.";
+			}
+			if (!WriteIni(target, ini)) {
+				return "Could not write to Data\\SKSE\\Plugins. Nothing was moved.";
+			}
+			// Make sure the copy is complete before the original goes.
+			const auto check = ReadIni(target);
+			if (!check.exists || check.lines != ini.lines) {
+				std::error_code ec;
+				std::filesystem::remove(target, ec);
+				return "Could not check the copy in Data\\SKSE\\Plugins. Nothing was moved.";
+			}
+			std::error_code ec;
+			std::filesystem::remove(*source, ec);
+			if (ec) {
+				// Harmless: the Data file is used from now on, whatever is in Documents.
+				logs::warn("Your settings were copied to {}, but the old file {} could not be deleted: {}", target.string(), source->string(), ec.message());
+			}
+			logs::info("Moved your settings file from {} to {}", source->string(), target.string());
+			Reload();
+			return {};
+		} catch (const std::exception& e) {
+			logs::warn("Moving your settings file failed: {}", e.what());
+			return "Moving your settings file failed. See FastTravelTimeInfo.log.";
+		}
 	}
 
 	bool Settings::SaveToIni(const Settings& a_settings)

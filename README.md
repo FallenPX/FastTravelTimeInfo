@@ -74,7 +74,9 @@ Data\SKSE\Plugins\FastTravelTimeInfo.dll
 Data\SKSE\Plugins\FastTravelTimeInfo.ini   (the default settings)
 ```
 
-To uninstall, disable or remove it in Vortex. It does not touch save games.
+On the first start, the plugin adds your own settings file, `Data\SKSE\Plugins\FastTravelTimeInfo_User.ini` (see *Settings*).
+
+To uninstall, disable or remove it in Vortex. It does not touch save games. Your settings file stays behind; delete it if you don't plan to reinstall.
 
 To update, install the new zip over the old version. Your settings are kept (see *Settings*).
 
@@ -82,10 +84,14 @@ To update, install the new zip over the old version. Your settings are kept (see
 
 Options include 24-hour or 12-hour clock, whether to show the date, an optional straight-line distance line in metres or kilometres, the line spacing of the flyout, an optional translucent dark background behind it (with adjustable opacity and corner rounding), and the label text. There are two ways to change them:
 
-- **Your settings file:** `Documents\My Games\Skyrim Special Edition\SKSE\FastTravelTimeInfo.ini` (on GOG, the folder is `Skyrim Special Edition GOG`), next to the log and the calibration file. Changes take effect the next time you start the game.
-- **In-game menu (optional):** if [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, a **Fast Travel Time Info → Settings** page appears in its menu. Changes there apply straight away and are saved to your settings file automatically. The page also shows the calibration status, a live preview, a **Reset calibration** button and a **Reload INI** button (for edits made while the game is running).
+- **Your settings file:** `Data\SKSE\Plugins\FastTravelTimeInfo_User.ini`, next to the defaults. Changes take effect the next time you start the game. If you used version 0.1.5 to 0.3.5, your file is still `Documents\My Games\Skyrim Special Edition\SKSE\FastTravelTimeInfo.ini` (on GOG, the folder is `Skyrim Special Edition GOG`) until you move it; see below.
+- **In-game menu (optional):** if [SKSE Menu Framework](https://www.nexusmods.com/skyrimspecialedition/mods/120352) is installed, a **Fast Travel Time Info → Settings** page appears in its menu. Changes there apply straight away and are saved to your settings file automatically. The page also shows the calibration status, a live preview, a **Reset calibration** button, a **Reload INI** button (for edits made while the game is running) and, while your settings are still in Documents, a **Move settings to Data folder** button.
 
-The plugin creates your settings file from the defaults the first time the game starts. **Updates never replace it.** When a new version adds options, they are copied into your file with their default values and explanations; nothing you have set, changed or commented out is touched. The `FastTravelTimeInfo.ini` inside the mod only holds the defaults: once your own file exists, editing it has no effect.
+The plugin creates your settings file from the defaults the first time the game starts. **Updates never replace it**, because the mod's download never contains a file with that name. When a new version adds options, they are copied into your file with their default values and explanations; nothing you have set, changed or commented out is touched. The `FastTravelTimeInfo.ini` inside the mod only holds the defaults: once your own file exists, editing it has no effect.
+
+**Settings in Documents from an earlier version.** Versions 0.1.5 to 0.3.5 kept the settings file in `Documents\My Games\Skyrim Special Edition\SKSE`. If you have one there, it stays in use after updating, so nothing changes until you decide. To move it next to the mod, where most mods keep their settings, either press **Move settings to Data folder** on the in-game settings page, or move the file to `Data\SKSE\Plugins` yourself and rename it `FastTravelTimeInfo_User.ini`. Once `FastTravelTimeInfo_User.ini` exists, the plugin uses it and ignores the Documents file. The calibration file and the log stay in Documents.
+
+**Mod managers:** the plugin creates `FastTravelTimeInfo_User.ini` itself, so it is not part of the mod in your mod manager. Vortex leaves it in place through updates (and after uninstalling). In Mod Organizer 2 it appears in *Overwrite*, where you can leave it or turn it into a mod of its own.
 
 SKSE Menu Framework is not required. Without it, the plugin works exactly the same and is configured through your settings file only.
 
@@ -118,6 +124,7 @@ powershell -ExecutionPolicy Bypass -File tools\package.ps1
 
 ## Changelog
 
+- **0.3.6**: Your settings file can live next to the mod: new installations keep it in `Data\SKSE\Plugins\FastTravelTimeInfo_User.ini`. A settings file in Documents from 0.1.5 to 0.3.5 stays in use after updating, until you move it with the new **Move settings to Data folder** button on the in-game settings page, or by hand. Updates still never replace your settings.
 - **0.3.5**: Leaner: FTTI no longer measures the flyout's font, text sizes and text shadow, which only Fast Travel Arrival Planner's old SKSE Menu Framework panel used (the planner reads the flyout's look itself since its 0.2.0). The *Flyout text* and *Flyout structure* log lines are gone with it. The flyout's colours and the background settings are still passed to the planner. Nothing changes on screen.
 - **0.3.4**: Tooltips on the settings page in SKSE Menu Framework wrap at half the page's width, so a long one never runs off the screen.
 - **0.3.3**: Log only: once per session, the log describes how the map's flyout is built (*Flyout structure: ...*), to find where an interface mod draws its text shadow.

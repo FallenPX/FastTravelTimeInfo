@@ -3,10 +3,12 @@
 namespace FTI
 {
 	// User options. The player's own settings file is
+	//   Data/SKSE/Plugins/FastTravelTimeInfo_User.ini
+	// or, for players who already had one from versions 0.1.5 to 0.3.5 and haven't moved it,
 	//   Documents/My Games/Skyrim Special Edition/SKSE/FastTravelTimeInfo.ini
-	// (next to the log and the calibration file). It is created from the INI that comes with
-	// the mod (Data/SKSE/Plugins/FastTravelTimeInfo.ini, the defaults) on first start, so
-	// installing an update never replaces it; options a newer version adds are copied into it.
+	// It is created from the INI that comes with the mod (Data/SKSE/Plugins/FastTravelTimeInfo.ini,
+	// the defaults) on first start. Its name differs from the defaults file's, so installing an
+	// update never replaces it; options a newer version adds are copied into it.
 	// Every value has a safe default, so a missing or partial file is fine.
 	//
 	// The live settings are an immutable snapshot that is swapped as a whole, so the
@@ -58,5 +60,12 @@ namespace FTI
 		// commented-out lines are kept; only values that actually differ are changed.
 		// Returns false on failure.
 		static bool SaveToIni(const Settings& a_settings);
+
+		// Whether the player's settings file is the one in Data/SKSE/Plugins.
+		[[nodiscard]] static bool InDataFolder();
+		// Moves the player's settings file from Documents to Data/SKSE/Plugins, renamed to
+		// FastTravelTimeInfo_User.ini, then reloads. Returns an empty string on success,
+		// otherwise a short explanation for the player.
+		static std::string MoveToDataFolder();
 	};
 }
